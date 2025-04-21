@@ -1,0 +1,60 @@
+name: Odoo 18 Purchase Approval CI
+
+on:
+  push:
+    branches: [ main, master, "devel*" ]
+  pull_request:
+    branches: [ main, master ]
+
+jobs:
+  lint-and-validate:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: postgres
+          POSTGRES_PASSWORD: odoo
+          POSTGRES_USER: odoo
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+    - name: Checkout Code
+      uses: actions/checkout@v4
+
+    - name: Set up Python 3.12
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+
+    - name: Install Linters and Dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install flake8 pylint
+
+    - name: Lint with Flake8
+      run: |
+        # Stop the build if there are Python syntax errors or undefined names
+        flake8 . --count --select=E9,F63,F7,F82 --show-source --statistics
+        # Standard formatting checks with a generous line length
+        flake8 . --count --max-line-length=120 --statistics
+
+    - name: Validate Manifest File
+      run: |
+        python -c "
+        import os
+        manifest_path = 'odoo18_purchase_approval/__manifest__.py'
+        if not os.path.exists(manifest_path):
+            print('Manifest file missing!')
+            exit(1)
+        with open(manifest_path, 'r') as f:
+            data = eval(f.read())
+            print('Manifest parsed successfully. Name:', data.get('name'))
+        "
