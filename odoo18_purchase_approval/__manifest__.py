@@ -1,4 +1,4 @@
-# -*- coding: utf-8 -*-
+# -*- coding: utf-8 +*-
 {
     'name': 'Odoo 18 Purchase Approval',
     'version': '18.0.1.0.0',
@@ -16,7 +16,7 @@
     'category': 'Inventory/Purchase',
     'author': 'Corporate IT Developer',
     'website': 'https://www.example.com',
-    'depends': [
+    'depends': [ 
         'purchase',
         'hr',
         'mail',
@@ -36,13 +36,6 @@
         'views/department_budget_views.xml',
         'views/purchase_order_views.xml',
     ],
-    'assets': {
-        'web.assets_backend': [
-            'odoo18_purchase_approval/static/src/js/pending_approvals_dashboard.js',
-            'odoo18_purchase_approval/static/src/scss/dashboard.scss',
-            'odoo18_purchase_approval/static/src/xml/pending_approvals_dashboard.xml',
-        ],
-    },
     'installable': True,
     'application': True,
     'auto_install': False,
