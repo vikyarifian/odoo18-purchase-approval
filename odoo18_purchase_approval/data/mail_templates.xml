@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+        <!-- Template for notifying the current active tier approver -->
+        <record id="email_template_purchase_approval_tier" model="mail.template">
+            <field name="name">Purchase Order: Pending Tier Approval</field>
+            <field name="model_id" ref="purchase.model_purchase_order"/>
+            <field name="subject">Purchase Order {{ object.name }} Pending Your Approval</field>
+            <field name="email_from">{{ object.company_id.email_formatted or object.user_id.email_formatted or '' }}</field>
+            <field name="email_to">{{ object.current_tier_id.user_id.email_formatted or '' }}</field>
+            <field name="description">Sent to the active tier approver when a purchase order requires sign-off.</field>
+            <field name="body_html" type="html">
+                <div style="margin: 0px; padding: 0px; font-family: 'Arial', sans-serif;">
+                    <p style="margin: 0px; padding: 0px; font-size: 14px;">
+                        Dear <t t-out="object.current_tier_id.user_id.name or 'Approver'"/>,<br/><br/>
+                        Purchase Order <strong><t t-out="object.name"/></strong> with an amount of 
+                        <strong><t t-out="object.currency_id.symbol or 'IDR'"/> <t t-out="format_amount(object.amount_total, object.currency_id)"/></strong> 
+                        is now pending your approval at <strong>Tier <t t-out="object.current_tier_id.tier_sequence"/></strong>.
+                        <br/><br/>
+                        Please log into the system to approve or reject this request.
+                        <br/><br/>
+                        Thank you,<br/>
+                        Internal Purchase System
+                    </p>
+                </div>
+            </field>
+        </record>
+
+        <!-- Template for notifying the purchaser when the PO is fully approved -->
+        <record id="email_template_purchase_approved" model="mail.template">
+            <field name="name">Purchase Order: Approved</field>
+            <field name="model_id" ref="purchase.model_purchase_order"/>
+            <field name="subject">Purchase Order {{ object.name }} Approved</field>
+            <field name="email_from">{{ object.company_id.email_formatted or '' }}</field>
+            <field name="email_to">{{ object.user_id.email_formatted or '' }}</field>
+            <field name="description">Sent to the purchaser when their purchase order is fully approved.</field>
+            <field name="body_html" type="html">
+                <div style="margin: 0px; padding: 0px; font-family: 'Arial', sans-serif;">
+                    <p style="margin: 0px; padding: 0px; font-size: 14px;">
+                        Dear <t t-out="object.user_id.name or 'Purchaser'"/>,<br/><br/>
+                        Your Purchase Order <strong><t t-out="object.name"/></strong> for the total amount of 
+                        <strong><t t-out="object.currency_id.symbol or 'IDR'"/> <t t-out="format_amount(object.amount_total, object.currency_id)"/></strong> 
+                        has been <strong>fully approved</strong>.
+                        <br/><br/>
+                        You may now proceed with the procurement process.
+                        <br/><br/>
+                        Thank you,<br/>
+                        Internal Purchase System
+                    </p>
+                </div>
+            </field>
+        </record>
+
+        <!-- Template for notifying the purchaser when the PO is rejected -->
+        <record id="email_template_purchase_rejected" model="mail.template">
+            <field name="name">Purchase Order: Rejected</field>
+            <field name="model_id" ref="purchase.model_purchase_order"/>
+            <field name="subject">Purchase Order {{ object.name }} Rejected</field>
+            <field name="email_from">{{ object.company_id.email_formatted or '' }}</field>
+            <field name="email_to">{{ object.user_id.email_formatted or '' }}</field>
+            <field name="description">Sent to the purchaser when their purchase order is rejected.</field>
+            <field name="body_html" type="html">
+                <div style="margin: 0px; padding: 0px; font-family: 'Arial', sans-serif;">
+                    <p style="margin: 0px; padding: 0px; font-size: 14px;">
+                        Dear <t t-out="object.user_id.name or 'Purchaser'"/>,<br/><br/>
+                        Your Purchase Order <strong><t t-out="object.name"/></strong> for the total amount of 
+                        <strong><t t-out="object.currency_id.symbol or 'IDR'"/> <t t-out="format_amount(object.amount_total, object.currency_id)"/></strong> 
+                        has been <strong>rejected</strong>.
+                        <br/><br/>
+                        Please review the rejection reason and audit logs in the purchase order before resubmitting.
+                        <br/><br/>
+                        Thank you,<br/>
+                        Internal Purchase System
+                    </p>
+                </div>
+            </field>
+        </record>
+    </data>
+</odoo>
