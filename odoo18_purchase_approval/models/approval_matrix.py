@@ -25,3 +25,18 @@ class PurchaseApprovalMatrix(models.Model):
                 raise ValidationError(_("Nilai Minimum Amount tidak boleh melebihi Maximum Amount."))
 
 
+class PurchaseApprovalMatrixLine(models.Model):
+    _name = 'purchase.approval.matrix.line'
+    _description = 'Purchase Approval Matrix Line'
+    _order = 'tier_sequence, id'
+
+    matrix_id = fields.Many2one('purchase.approval.matrix', string='Approval Matrix', ondelete='cascade', required=True)
+    tier_sequence = fields.Integer(string='Tier Sequence', default=1, required=True)
+    approver_group_id = fields.Many2one('res.groups', string='Approver Group')
+    user_id = fields.Many2one('res.users', string='Designated Approver', required=True)
+
+    @api.constrains('tier_sequence')
+    def _check_tier_sequence(self):
+        for line in self:
+            if line.tier_sequence <= 0:
+                raise ValidationError(_("Urutan Tier harus lebih besar dari nol."))
