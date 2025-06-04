@@ -6,7 +6,7 @@
             <field name="name">Purchase Order: Pending Tier Approval</field>
             <field name="model_id" ref="purchase.model_purchase_order"/>
             <field name="subject">Purchase Order {{ object.name }} Pending Your Approval</field>
-            <field name="email_from">{{ object.company_id.email or object.user_id.email_formatted or '' }}</field>
+            <field name="email_from">{{ object.company_id.email_formatted or object.user_id.email_formatted or '' }}</field>
             <field name="email_to">{{ object.current_tier_id.user_id.email_formatted or '' }}</field>
             <field name="description">Sent to the active tier approver when a purchase order requires sign-off.</field>
             <field name="body_html" type="html">
@@ -31,7 +31,7 @@
             <field name="name">Purchase Order: Approved</field>
             <field name="model_id" ref="purchase.model_purchase_order"/>
             <field name="subject">Purchase Order {{ object.name }} Approved</field>
-            <field name="email_from">{{ object.company_id.email or '' }}</field>
+            <field name="email_from">{{ object.company_id.email_formatted or '' }}</field>
             <field name="email_to">{{ object.user_id.email_formatted or '' }}</field>
             <field name="description">Sent to the purchaser when their purchase order is fully approved.</field>
             <field name="body_html" type="html">
@@ -56,7 +56,7 @@
             <field name="name">Purchase Order: Rejected</field>
             <field name="model_id" ref="purchase.model_purchase_order"/>
             <field name="subject">Purchase Order {{ object.name }} Rejected</field>
-            <field name="email_from">{{ object.company_id.email or '' }}</field>
+            <field name="email_from">{{ object.company_id.email_formatted or '' }}</field>
             <field name="email_to">{{ object.user_id.email_formatted or '' }}</field>
             <field name="description">Sent to the purchaser when their purchase order is rejected.</field>
             <field name="body_html" type="html">
