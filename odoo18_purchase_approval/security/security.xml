@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data>
+        <!-- Security Category -->
+        <record id="module_category_purchase_approval" model="ir.module.category">
+            <field name="name">Purchase Approval</field>
+            <field name="description">Manage multi-tier purchase approval matrices, department budgets, and delegate settings.</field>
+            <field name="sequence">20</field>
+        </record>
+
+        <!-- Security Groups -->
+        <record id="group_purchase_approval_user" model="res.groups">
+            <field name="name">Approver / User</field>
+            <field name="category_id" ref="module_category_purchase_approval"/>
+            <field name="implied_ids" eval="[(4, ref('base.group_user'))]"/>
+        </record>
+
+        <record id="group_purchase_approval_manager" model="res.groups">
+            <field name="name">Finance Manager</field>
+            <field name="category_id" ref="module_category_purchase_approval"/>
+            <field name="implied_ids" eval="[(4, ref('group_purchase_approval_user'))]"/>
+        </record>
+    </data>
+
+    <data noupdate="1">
+        <!-- Record Rules for Department Budget -->
+        <record id="rule_department_budget_all" model="ir.rule">
+            <field name="name">Finance Manager: Read/Write All Budgets</field>
+            <field name="model_id" ref="model_department_budget"/>
+            <field name="domain_force">[(1, '=', 1)]</field>
+            <field name="groups" eval="[(4, ref('group_purchase_approval_manager'))]"/>
+        </record>
+
+        <record id="rule_department_budget_user" model="ir.rule">
+            <field name="name">Approver: Read All Budgets</field>
+            <field name="model_id" ref="model_department_budget"/>
+            <field name="domain_force">[(1, '=', 1)]</field>
+            <field name="groups" eval="[(4, ref('group_purchase_approval_user'))]"/>
+            <field name="perm_create" eval="False"/>
+            <field name="perm_write" eval="False"/>
+            <field name="perm_unlink" eval="False"/>
+        </record>
+
+        <!-- Record Rules for Delegation Registry -->
+        <record id="rule_purchase_approval_delegation_personal" model="ir.rule">
+            <field name="name">Personal or Assigned Delegations</field>
+            <field name="model_id" ref="model_purchase_approval_delegation"/>
+            <field name="domain_force">['|', ('delegator_id', '=', user.id), ('delegate_id', '=', user.id)]</field>
+            <field name="groups" eval="[(4, ref('group_purchase_approval_user'))]"/>
+        </record>
+
+        <record id="rule_purchase_approval_delegation_manager" model="ir.rule">
+            <field name="name">Finance Manager: See All Delegations</field>
+            <field name="model_id" ref="model_purchase_approval_delegation"/>
+            <field name="domain_force">[(1, '=', 1)]</field>
+            <field name="groups" eval="[(4, ref('group_purchase_approval_manager'))]"/>
+        </record>
+
+        <!-- Record Rules for Approval Matrix -->
+        <record id="rule_purchase_approval_matrix_user" model="ir.rule">
+            <field name="name">Approver: View Matrices</field>
+            <field name="model_id" ref="model_purchase_approval_matrix"/>
+            <field name="domain_force">[(1, '=', 1)]</field>
+            <field name="groups" eval="[(4, ref('group_purchase_approval_user'))]"/>
+            <field name="perm_create" eval="False"/>
+            <field name="perm_write" eval="False"/>
+            <field name="perm_unlink" eval="False"/>
+        </record>
+
+        <record id="rule_purchase_approval_matrix_manager" model="ir.rule">
+            <field name="name">Finance Manager: Manage Matrices</field>
+            <field name="model_id" ref="model_purchase_approval_matrix"/>
+            <field name="domain_force">[(1, '=', 1)]</field>
+            <field name="groups" eval="[(4, ref('group_purchase_approval_manager'))]"/>
+        </record>
+    </data>
+</odoo>
