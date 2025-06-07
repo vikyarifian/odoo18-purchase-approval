@@ -30,13 +30,18 @@ class PurchaseOrder(models.Model):
 
     @api.depends('user_id')
     def _compute_department(self):
+        user_ids = self.filtered(lambda o: o.user_id).mapped('user_id.id')
+        employee_map = {}
+        if user_ids:
+            employees = self.env['hr.employee'].search([('user_id', 'in', user_ids)])
+            for emp in employees:
+                employee_map[emp.user_id.id] = emp.department_id.id
+
         for order in self:
-            if order.user_id:
-                employee = self.env['hr.employee'].search([('user_id', '=', order.user_id.id)], limit=1)
-                if employee:
-                    order.department_id = employee.department_id.id
-                    continue
-            order.department_id = False
+            if order.user_id and order.user_id.id in employee_map:
+                order.department_id = employee_map[order.user_id.id]
+            else:
+                order.department_id = False
 
     # Workaround for Odoo 18 limitation: When extending purchase.order, the default action_confirm/button_confirm
     # must be overridden to block standard confirmation if the approval state is not 'approved',
@@ -70,6 +75,8 @@ class PurchaseOrder(models.Model):
 
     def action_submit_for_approval(self):
         for order in self:
+            if order.approval_state != 'draft':
+                raise ValidationError(_("Hanya Purchase Order dengan status Draft yang dapat diajukan untuk approval."))
             if not order.department_id:
                 raise ValidationError(_("Mohon tentukan departemen pembuat purchase order terlebih dahulu."))
 
@@ -80,18 +87,27 @@ class PurchaseOrder(models.Model):
                 order.company_id,
                 order.date_order or fields.Date.context_today(self)
             )
-            budget_valid = self.env['department.budget'].validate_limit(order.department_id.id, amount_in_company_currency)
+            budget_valid = self.env['department.budget'].validate_limit(
+                order.department_id.id,
+                amount_in_company_currency,
+                company_id=order.company_id.id
+            )
             if not budget_valid:
-                order.write({'budget_status': 'exceeded'})
+                # Workaround for Odoo 18 limitation: Raising ValidationError rolls back the transaction.
+                # We use a separate cursor to commit the budget_status update before raising the exception.
+                with self.pool.cursor() as new_cr:
+                    new_env = api.Environment(new_cr, self.env.uid, self.env.context)
+                    new_env['purchase.order'].browse(order.id).write({'budget_status': 'exceeded'})
                 raise ValidationError(_("Limit anggaran departemen terlampaui! Hubungi Manager Finance."))
             else:
                 order.write({'budget_status': 'checked'})
 
-            # Resolve matching approval flow template based on department and total value threshold
+            # Resolve matching approval flow template based on department, company and total value threshold
             matrix = self.env['purchase.approval.matrix'].search([
                 ('department_id', '=', order.department_id.id),
                 ('min_amount', '<=', amount_in_company_currency),
-                ('max_amount', '>=', amount_in_company_currency)
+                ('max_amount', '>=', amount_in_company_currency),
+                ('company_id', '=', order.company_id.id)
             ], order='sequence asc', limit=1)
 
             if matrix:
@@ -107,7 +123,11 @@ class PurchaseOrder(models.Model):
                     # Send dispatch notification to the first tier active approver
                     template = self.env.ref('odoo18_purchase_approval.email_template_purchase_approval_tier', raise_if_not_found=False)
                     if template:
-                        template.send_mail(order.id, force_send=True)
+                        first_approver = tiers[0].user_id
+                        active_approver_id = self.env['purchase.approval.delegation'].get_active_approver(first_approver.id)
+                        active_approver = self.env['res.users'].browse(active_approver_id)
+                        email_to = active_approver.email_formatted or active_approver.email or ''
+                        template.send_mail(order.id, force_send=True, email_values={'email_to': email_to})
                 else:
                     order.write({
                         'approval_matrix_id': matrix.id,
@@ -159,7 +179,11 @@ class PurchaseOrder(models.Model):
                 # Send dispatch notification to next tier active approver
                 template = self.env.ref('odoo18_purchase_approval.email_template_purchase_approval_tier', raise_if_not_found=False)
                 if template:
-                    template.send_mail(order.id, force_send=True)
+                    next_approver = next_tier.user_id
+                    active_approver_id = self.env['purchase.approval.delegation'].get_active_approver(next_approver.id)
+                    active_approver = self.env['res.users'].browse(active_approver_id)
+                    email_to = active_approver.email_formatted or active_approver.email or ''
+                    template.send_mail(order.id, force_send=True, email_values={'email_to': email_to})
             else:
                 order.write({
                     'current_tier_id': False,
@@ -179,7 +203,8 @@ class PurchaseOrder(models.Model):
                 today = fields.Date.context_today(self)
                 budget = self.env['department.budget'].search([
                     ('department_id', '=', order.department_id.id),
-                    ('fiscal_year', '=', str(today.year))
+                    ('fiscal_year', '=', str(today.year)),
+                    ('company_id', '=', order.company_id.id)
                 ], limit=1)
                 if budget:
                     amount_in_company_currency = order.currency_id._convert(
@@ -188,8 +213,9 @@ class PurchaseOrder(models.Model):
                         order.company_id,
                         order.date_order or today
                     )
+                    spent_amount = budget.spent_amount or 0.0
                     budget.write({
-                        'spent_amount': budget.spent_amount + amount_in_company_currency
+                        'spent_amount': spent_amount + amount_in_company_currency
                     })
 
     def _restore_department_budget(self):
@@ -198,7 +224,8 @@ class PurchaseOrder(models.Model):
                 today = fields.Date.context_today(self)
                 budget = self.env['department.budget'].search([
                     ('department_id', '=', order.department_id.id),
-                    ('fiscal_year', '=', str(today.year))
+                    ('fiscal_year', '=', str(today.year)),
+                    ('company_id', '=', order.company_id.id)
                 ], limit=1)
                 if budget:
                     amount_in_company_currency = order.currency_id._convert(
@@ -207,8 +234,9 @@ class PurchaseOrder(models.Model):
                         order.company_id,
                         order.date_order or today
                     )
+                    spent_amount = budget.spent_amount or 0.0
                     budget.write({
-                        'spent_amount': max(0.0, budget.spent_amount - amount_in_company_currency)
+                        'spent_amount': max(0.0, spent_amount - amount_in_company_currency)
                     })
 
     def _create_audit_log(self, action, notes, from_state, to_state):
